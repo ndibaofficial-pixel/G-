@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="sw"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GEAZ INVESTMENT COMPANY</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070708;color:#f4f4f4;font:15px/1.45 system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:14px 14px 90px}h1{font-size:1.3rem;color:#ffc400;margin:0}p{color:#a4a7ab;margin:6px 0}
+button,input,textarea,select,a.btn{font:inherit;display:block;width:100%;margin:6px 0;padding:11px;border-radius:10px;border:1px solid #33353a;background:#17181a;color:#f4f4f4;text-align:center;text-decoration:none}
+.go{background:#ffc400!important;color:#111!important;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid button{margin:0;padding:8px 5px;background:#fff;color:#141414;font-size:.72rem;font-weight:700;border-top:5px solid #1a9c4b;overflow-wrap:anywhere}
+.grid i{display:block;font:normal 2rem/1.6 system-ui}img{width:48px;height:48px;object-fit:cover;border-radius:8px}
+.box{background:#17181a;border:1px solid #33353a;border-radius:12px;padding:12px;margin:8px 0;overflow-wrap:anywhere}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0d0e10}nav button{border:0;background:none;font-size:.75rem}
+</style></head><body><main><h1>GEAZ INVESTMENT COMPANY</h1><p>Si taasisi ya serikali.</p><div id="v">Inapakia...</div></main><nav id="n"></nav>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {getFirestore,doc,getDoc,setDoc,updateDoc,getDocs,collection,query,where,writeBatch,increment} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+const app=initializeApp({apiKey:"AIzaSyAB8pTwekv87y7ZT-7L4HMqvvD2FHNwD9k",authDomain:"geaz-investment-company-90c9b.firebaseapp.com",projectId:"geaz-investment-company-90c9b",storageBucket:"geaz-investment-company-90c9b.firebasestorage.app",messagingSenderId:"363266395902",appId:"1:363266395902:web:44e64d9798f5d91a4a5faf"});
+const auth=getAuth(app),db=getFirestore(app);
+const DEF=[['Leseni ya biashara','🏪'],['Msaada wa ombi la NIDA','🪪'],['TIN (TRA)','🔢'],['Post code','📍'],['Kitambulisho cha mpiga kura','🗳️'],['Usajili BRELA','🏢'],['Cheti cha kuzaliwa (RITA)','👶'],['Picha kuwa PDF','📄'],['Lipa QR','🔳'],['Huduma nyingine','💬']].map(([n,e])=>({n,e,cost:1}));
+const H=['Limepokelewa','Linashughulikiwa','Limekamilika'],v=document.getElementById('v'),nv=document.getElementById('n');
+let me,isAdmin,cfg,T=0;
+const el=(t,a={},...k)=>{const e=Object.assign(document.createElement(t),a);e.append(...k);return e};
+const box=(...k)=>el('div',{className:'box'},...k),show=(...k)=>{v.replaceChildren(...k);scrollTo(0,0)};
+const fail=e=>alert('Imeshindikana: '+(e.code||e.message));
+const btn=(t,f,c='')=>el('button',{className:c,onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{await f()}catch(x){fail(x)}b.disabled=false}},t);
+const picha=s=>s.e.startsWith('data:')?el('img',{src:s.e,alt:''}):el('i',{},s.e);
+const save=()=>setDoc(doc(db,'config','app'),cfg);
+function ingia(){nv.replaceChildren();const m=el('input',{type:'email',placeholder:'Email'}),p=el('input',{type:'password',placeholder:'Password (angalau herufi 6)'});
+show(m,p,btn('Ingia',()=>signInWithEmailAndPassword(auth,m.value.trim(),p.value),'go'),btn('Jisajili',()=>createUserWithEmailAndPassword(auth,m.value.trim(),p.value)),btn('Nimesahau password',async()=>{await sendPasswordResetEmail(auth,m.value.trim());alert('Angalia email yako.')}))}
+async function huduma(){T=(await getDoc(doc(db,'users',me.uid))).data().tokens;
+show(box('Salio: '+T+' tokeni'),el('div',{className:'grid'},...cfg.services.map((s,i)=>el('button',{onclick:()=>fomu(s,i)},el('div',{},s.cost+'T'),picha(s),el('div',{},s.n)))))}
+function fomu(s,i){if(T<s.cost)return alert('Huna tokeni za kutosha. Wasiliana na admin kupitia Msaada.');
+const j=el('input',{placeholder:'Jina kamili',maxLength:80}),p=el('input',{type:'tel',placeholder:'Namba ya simu',maxLength:15}),m=el('textarea',{rows:3,placeholder:'Eleza unachohitaji',maxLength:1000});
+show(el('h2',{},s.n),j,p,m,btn('Tuma ombi ('+s.cost+'T)',async()=>{if(!j.value.trim()||p.value.replace(/\D/g,'').length<10)return alert('Andika jina na namba sahihi.');
+const r=doc(collection(db,'requests')),b=writeBatch(db);
+b.set(r,{uid:me.uid,i,h:s.n,cost:s.cost,j:j.value.trim(),p:p.value.trim(),m:m.value.trim(),status:0,reply:'',at:Date.now()});
+b.update(doc(db,'users',me.uid),{tokens:increment(-s.cost),last:r.id});await b.commit();await maombi()},'go'),btn('Rudi',huduma))}
+const list=async q=>(await getDocs(q)).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);
+async function maombi(){const o=await list(query(collection(db,'requests'),where('uid','==',me.uid)));
+show(el('h2',{},'Maombi yangu'),...(o.length?o.map(x=>box(el('b',{},x.h),el('p',{},H[x.status]),el('p',{},x.reply?'Jibu: '+x.reply:''))):[el('p',{},'Bado huna ombi.')]))}
+function msaada(){const d=cfg.wa.replace(/\D/g,'').replace(/^0/,'255');
+show(el('h2',{},'Huduma kwa wateja'),...(cfg.simu?[el('a',{className:'btn',href:'tel:'+cfg.simu},'📞 '+cfg.simu)]:[]),...(d?[el('a',{className:'btn go',href:'https://wa.me/'+d,target:'_blank',rel:'noopener'},'WhatsApp: '+cfg.wa)]:[]))}
+function akaunti(){show(box(me.email,el('p',{},'UID: '+me.uid)),btn('Toka',()=>signOut(auth)))}
+async function admin(){const o=await list(collection(db,'requests')),u=await list(collection(db,'users'));
+const simu=el('input',{placeholder:'Namba ya kawaida',value:cfg.simu}),wa=el('input',{placeholder:'Namba ya WhatsApp',value:cfg.wa}),n=el('input',{placeholder:'Jina la huduma mpya'}),c=el('input',{type:'number',min:1,placeholder:'Tokeni'});
+show(el('h2',{},'Inbox ('+o.length+')'),...o.map(x=>{const s=el('select',{},...H.map((h,k)=>el('option',{value:k},h))),r=el('textarea',{placeholder:'Jibu',value:x.reply});s.value=x.status;
+return box(el('b',{},x.h),el('p',{},x.j+' • '+x.p),el('p',{},x.m),s,r,btn('Tuma jibu',async()=>{await updateDoc(doc(db,'requests',x.id),{status:+s.value,reply:r.value.trim()});alert('Imetumwa')},'go'))}),
+el('h2',{},'Wateja na tokeni'),...u.map(x=>{const q=el('input',{type:'number',min:1,placeholder:'Ongeza tokeni'});return box(x.email+' • '+x.tokens+'T',q,btn('Ongeza',async()=>{const k=Math.floor(+q.value);if(k>0){await updateDoc(doc(db,'users',x.id),{tokens:increment(k)});await admin()}}))}),
+el('h2',{},'Namba za mawasiliano'),simu,wa,btn('Hifadhi namba',async()=>{cfg.simu=simu.value.trim();cfg.wa=wa.value.trim();await save();alert('Zimehifadhiwa')},'go'),
+el('h2',{},'Huduma (gusa picha kuibadilisha)'),...cfg.services.map((s,i)=>box(el('label',{},picha(s),el('input',{type:'file',accept:'image/*',hidden:true,onchange:async e=>{try{const b=await createImageBitmap(e.target.files[0]),k=el('canvas',{width:96,height:96});k.getContext('2d').drawImage(b,0,0,96,96);s.e=k.toDataURL('image/jpeg',.7);await save();await admin()}catch(x){fail(x)}}})),el('p',{},s.n),el('input',{type:'number',min:1,value:s.cost,onchange:e=>{s.cost=Math.max(1,Math.floor(+e.target.value))||1;save().catch(fail)}}),btn('Ondoa',async()=>{if(confirm('Ondoa '+s.n+'?')){cfg.services.splice(i,1);await save();await admin()}}))),
+n,c,btn('Ongeza huduma',async()=>{if(n.value.trim()&&+c.value>=1){cfg.services.push({n:n.value.trim(),e:'📌',cost:Math.floor(+c.value)});await save();await admin()}},'go'))}
+onAuthStateChanged(auth,async user=>{me=user;if(!me)return ingia();try{
+const u=doc(db,'users',me.uid);if(!(await getDoc(u)).exists())await setDoc(u,{email:me.email,tokens:0,last:'',at:Date.now()});
+isAdmin=(await getDoc(doc(db,'admins',me.uid))).exists();
+const c=await getDoc(doc(db,'config','app'));cfg=c.exists()?c.data():{services:DEF,simu:'',wa:''};if(isAdmin&&!c.exists())await save();
+const tabs=[['Huduma',huduma],['Maombi',maombi],['Msaada',msaada],['Akaunti',akaunti]];if(isAdmin)tabs.push(['Admin',admin]);
+nv.replaceChildren(...tabs.map(([t,f])=>btn(t,f)));await huduma()}catch(e){fail(e);show(btn('Toka',()=>signOut(auth)))}});
+</script></body></html>
